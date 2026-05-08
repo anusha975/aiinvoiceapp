@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invoice Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+:root {
+  --ink: #1a1a2e;
+  --paper: #fafafa;
+  --accent: #2d5a7b;
+  --accent-light: #e8f0f6;
+  --border: #e2e2e8;
+  --muted: #6b6b7b;
+  --success: #2e7d5b;
+  --warning: #c4850a;
+  --danger: #b83232;
+  --gray: #8a8a9a;
+  --bg: #f0f0f4;
+  --card: #ffffff;
+  --shadow: 0 2px 20px rgba(0,0,0,0.06);
+  --radius: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+.app-header {
+  background: var(--ink);
+  padding: 16px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.app-header h1 {
+  font-family: 'Playfair Display', serif;
+  color: white;
+  font-size: 1.3rem;
+  letter-spacing: -0.5px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.lang-select {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: white;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.lang-select option { color: var(--ink); background: white; }
+
+.btn {
+  padding: 9px 18px;
+  border: none;
+  border-radius: var(--radius);
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: white;
+}
+.btn-primary:hover { background: #1e4a68; transform: translateY(-1px); }
+
+.btn-outline {
+  background: transparent;
+  color: white;
+  border: 1px solid rgba(255,255,255,0.3);
+}
+.btn-outline:hover { background: rgba(255,255,255,0.1); }
+
+.main-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 24px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.form-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+
+.card-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--muted);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-group.full { grid-column: 1 / -1; }
+
+.form-group label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.9rem;
+  transition: border-color 0.2s;
+  background: var(--paper);
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+
+.form-group textarea { resize: vertical; min-height: 60px; }
+
+.status-selector {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.status-btn {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 2px solid var(--border);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: white;
+  transition: all 0.2s;
+}
+
+.status-btn.active-draft { border-color: var(--gray); background: #f0f0f4; color: var(--gray); }
+.status-btn.active-sent { border-color: var(--warning); background: #fef7e8; color: var(--warning); }
+.status-btn.active-paid { border-color: var(--success); background: #e8f5ef; color: var(--success); }
+.status-btn.active-overdue { border-color: var(--danger); background: #fde8e8; color: var(--danger); }
+
+.line-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.line-items-table th {
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  padding: 8px 6px;
+  border-bottom: 2px solid var(--border);
+}
+
+.line-items-table td {
+  padding: 6px;
+  vertical-align: middle;
+}
+
+.line-items-table input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.85rem;
+  background: var(--paper);
+}
+
+.line-items-table input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.line-items-table .col-desc { width: 40%; }
+.line-items-table .col-qty { width: 15%; }
+.line-items-table .col-price { width: 20%; }
+.line-items-table .col-amount { width: 18%; }
+.line-items-table .col-action { width: 7%; }
+
+.amount-cell {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  color: var(--accent);
+  padding: 8px 10px !important;
+}
+
+.remove-row-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: #fde8e8;
+  color: var(--danger);
+  cursor: pointer;
+  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+.remove-row-btn:hover { background: var(--danger); color: white; }
+
+.add-row-btn {
+  margin-top: 10px;
+  padding: 8px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  transition: all 0.2s;
+}
+.add-row-btn:hover { background: var(--accent-light); border-color: var(--accent); }
+
+/* Preview Panel */
+.preview-panel {
+  position: sticky;
+  top: 80px;
+  align-self: start;
+}
+
+.invoice-preview {
+  background: white;
+  border-radius: 4px;
+  box-shadow: 0 4px 40px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.04);
+  padding: 48px;
+  min-height: 700px;
+  position: relative;
+  overflow: hidden;
+}
+
+.invoice-preview::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--accent);
+}
+
+.inv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 40px;
+}
+
+.inv-brand h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.6rem;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.inv-brand p {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.inv-meta {
+  text-align: right;
+}
+
+.inv-title {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -1px;
+  margin-bottom: 8px;
+}
+
+.inv-meta-detail {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.inv-meta-detail span {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.inv-status-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-top: 8px;
+}
+
+.badge-draft { background: #f0f0f4; color: var(--gray); }
+.badge-sent { background: #fef7e8; color: var(--warning); }
+.badge-paid { background: #e8f5ef; color: var(--success); }
+.badge-overdue { background: #fde8e8; color: var(--danger); }
+
+.inv-parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin-bottom: 36px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.inv-party-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.inv-party-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+
+.inv-party-detail {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 24px;
+}
+
+.inv-table th {
+  text-align: left;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  padding: 10px 0;
+  border-bottom: 2px solid var(--ink);
+}
+
+.inv-table th:last-child,
+.inv-table td:last-child { text-align: right; }
+
+.inv-table td {
+  padding: 12px 0;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.inv-table .mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.inv-totals {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 32px;
+}
+
+.inv-totals-table {
+  width: 220px;
+}
+
+.inv-totals-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 0.85rem;
+}
+
+.inv-totals-row.total {
+  border-top: 2px solid var(--ink);
+  margin-top: 6px;
+  padding-top: 12px;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.inv-totals-row .value {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.inv-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.inv-footer strong {
+  color: var(--ink);
+}
+
+/* Print styles */
+@media print {
+  body { background: white; }
+  .app-header, .form-panel, .no-print { display: none !important; }
+  .main-layout { display: block; padding: 0; }
+  .preview-panel { position: static; }
+  .invoice-preview { box-shadow: none; padding: 24px; }
+}
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .main-layout {
+    grid-template-columns: 1fr;
+  }
+  .preview-panel {
+    position: static;
+  }
+}
+</style>
+</head>
+<body>
+
+<header class="app-header no-print">
+  <h1>Invoice Generator</h1>
+  <div class="header-actions">
+    <select class="lang-select" id="langSelect" onchange="switchLanguage(this.value)">
+      <option value="en">English</option>
+      <option value="zh">中文</option>
+      <option value="es">Español</option>
+      <option value="fr">Français</option>
+      <option value="ja">日本語</option>
+      <option value="de">Deutsch</option>
+    </select>
+    <button class="btn btn-outline" onclick="window.print()">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      <span data-i18n="print">Print</span>
+    </button>
+    <button class="btn btn-primary" onclick="downloadPDF()">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      <span data-i18n="downloadPdf">Download PDF</span>
+    </button>
+  </div>
+</header>
+
+<div class="main-layout">
+  <!-- Form Panel -->
+  <div class="form-panel no-print">
+    <!-- Sender -->
+    <div class="card">
+      <div class="card-title" data-i18n="fromTitle">From (Your Company)</div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label data-i18n="companyName">Company Name</label>
+          <input type="text" id="senderName" value="Acme Studio" oninput="updatePreview()">
+        </div>
+        <div class="form-group full">
+          <label data-i18n="address">Address</label>
+          <input type="text" id="senderAddress" value="123 Design Street, San Francisco, CA 94102" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+          <label data-i18n="email">Email</label>
+          <input type="email" id="senderEmail" value="billing@acmestudio.com" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+          <label data-i18n="phone">Phone</label>
+          <input type="tel" id="senderPhone" value="+1 (555) 234-5678" oninput="updatePreview()">
+        </div>
+      </div>
+    </div>
+
+    <!-- Client -->
+    <div class="card">
+      <div class="card-title" data-i18n="toTitle">Bill To (Client)</div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label data-i18n="clientName">Client Name</label>
+          <input type="text" id="clientName" value="Horizon Technologies" oninput="updatePreview()">
+        </div>
+        <div class="form-group full">
+          <label data-i18n="address">Address</label>
+          <input type="text" id="clientAddress" value="456 Innovation Blvd, New York, NY 10001" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+          <label data-i18n="email">Email</label>
+          <input type="email" id="clientEmail" value="accounts@horizontech.io" oninput="updatePreview()">
+        </div>
+      </div>
+    </div>
+
+    <!-- Invoice Details -->
+    <div class="card">
+      <div class="card-title" data-i18n="invoiceDetails">Invoice Details</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label data-i18n="invoiceNumber">Invoice Number</label>
+          <input type="text" id="invoiceNumber" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+          <label data-i18n="status">Status</label>
+          <div class="status-selector">
+            <button class="status-btn active-draft" data-status="draft" onclick="setStatus('draft')">Draft</button>
+            <button class="status-btn" data-status="sent" onclick="setStatus('sent')">Sent</button>
+            <button class="status-btn" data-status="paid" onclick="setStatus('paid')">Paid</button>
+            <button class="status-btn" data-status="overdue" onclick="setStatus('overdue')">Overdue</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label data-i18n="invoiceDate">Invoice Date</label>
+          <input type="date" id="invoiceDate" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+          <label data-i18n="dueDate">Due Date</label>
+          <input type="date" id="dueDate" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+          <label data-i18n="paymentTerms">Payment Terms</label>
+          <select id="paymentTerms" onchange="updatePreview()">
+            <option value="net15">Net 15</option>
+            <option value="net30" selected>Net 30</option>
+            <option value="net60">Net 60</option>
+            <option value="receipt">Due on Receipt</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label data-i18n="taxRate">Tax Rate (%)</label>
+          <input type="number" id="taxRate" value="10" min="0" max="100" step="0.5" oninput="updatePreview()">
+        </div>
+      </div>
+    </div>
+
+    <!-- Line Items -->
+    <div class="card">
+      <div class="card-title" data-i18n="lineItems">Line Items</div>
+      <table class="line-items-table">
+        <thead>
+          <tr>
+            <th class="col-desc" data-i18n="description">Description</th>
+            <th class="col-qty" data-i18n="qty">Qty</th>
+            <th class="col-price" data-i18n="unitPrice">Unit Price</th>
+            <th class="col-amount" data-i18n="amount">Amount</th>
+            <th class="col-action"></th>
+          </tr>
+        </thead>
+        <tbody id="lineItemsBody"></tbody>
+      </table>
+      <button class="add-row-btn" onclick="addLineItem()">
+        + <span data-i18n="addItem">Add Item</span>
+      </button>
+    </div>
+
+    <!-- Notes -->
+    <div class="card">
+      <div class="card-title" data-i18n="notesTitle">Notes & Terms</div>
+      <div class="form-group">
+        <textarea id="invoiceNotes" rows="3" oninput="updatePreview()" placeholder="Payment instructions, thank you note, etc.">Thank you for your business. Payment is due within the specified terms.</textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Panel -->
+  <div class="preview-panel">
+    <div class="invoice-preview" id="invoicePreview">
+      <!-- Rendered by JS -->
+    </div>
+  </div>
+</div>
+
+<script>
+// State
+let currentLang = 'en';
+let currentStatus = 'draft';
+let lineItems = [
+  { desc: 'Website Design & Development', qty: 1, price: 4500 },
+  { desc: 'Brand Identity Package', qty: 1, price: 2200 },
+  { desc: 'SEO Optimization Setup', qty: 3, price: 350 },
+];
+
+// Translations
+const i18n = {
+  en: {
+    print: 'Print', downloadPdf: 'Download PDF', fromTitle: 'From (Your Company)',
+    toTitle: 'Bill To (Client)', companyName: 'Company Name', address: 'Address',
+    email: 'Email', phone: 'Phone', clientName: 'Client Name',
+    invoiceDetails: 'Invoice Details', invoiceNumber: 'Invoice Number', status: 'Status',
+    invoiceDate: 'Invoice Date', dueDate: 'Due Date', paymentTerms: 'Payment Terms',
+    taxRate: 'Tax Rate (%)', lineItems: 'Line Items', description: 'Description',
+    qty: 'Qty', unitPrice: 'Unit Price', amount: 'Amount', addItem: 'Add Item',
+    notesTitle: 'Notes & Terms', invoice: 'INVOICE', from: 'From', to: 'Bill To',
+    subtotal: 'Subtotal', tax: 'Tax', total: 'Total', terms: 'Payment Terms',
+    notes: 'Notes', draft: 'Draft', sent: 'Sent', paid: 'Paid', overdue: 'Overdue',
+    net15: 'Net 15', net30: 'Net 30', net60: 'Net 60', receipt: 'Due on Receipt',
+    dateLabel: 'Date', dueDateLabel: 'Due Date', invoiceNo: 'Invoice #'
+  },
+  zh: {
+    print: '打印', downloadPdf: '下载PDF', fromTitle: '发票方（公司）',
+    toTitle: '收票方（客户）', companyName: '公司名称', address: '地址',
+    email: '邮箱', phone: '电话', clientName: '客户名称',
+    invoiceDetails: '发票详情', invoiceNumber: '发票编号', status: '状态',
+    invoiceDate: '开票日期', dueDate: '到期日期', paymentTerms: '付款条件',
+    taxRate: '税率 (%)', lineItems: '项目明细', description: '描述',
+    qty: '数量', unitPrice: '单价', amount: '金额', addItem: '添加项目',
+    notesTitle: '备注与条款', invoice: '发票', from: '发票方', to: '收票方',
+    subtotal: '小计', tax: '税额', total: '合计', terms: '付款条件',
+    notes: '备注', draft: '草稿', sent: '已发送', paid: '已付款', overdue: '逾期',
+    net15: '15天内付款', net30: '30天内付款', net60: '60天内付款', receipt: '收到即付',
+    dateLabel: '日期', dueDateLabel: '到期日', invoiceNo: '发票号'
+  },
+  es: {
+    print: 'Imprimir', downloadPdf: 'Descargar PDF', fromTitle: 'De (Su Empresa)',
+    toTitle: 'Facturar A (Cliente)', companyName: 'Nombre de Empresa', address: 'Dirección',
+    email: 'Correo', phone: 'Teléfono', clientName: 'Nombre del Cliente',
+    invoiceDetails: 'Detalles de Factura', invoiceNumber: 'Número de Factura', status: 'Estado',
+    invoiceDate: 'Fecha de Factura', dueDate: 'Fecha de Vencimiento', paymentTerms: 'Términos de Pago',
+    taxRate: 'Tasa de Impuesto (%)', lineItems: 'Líneas de Detalle', description: 'Descripción',
+    qty: 'Cant', unitPrice: 'Precio Unit.', amount: 'Importe', addItem: 'Agregar Ítem',
+    notesTitle: 'Notas y Términos', invoice: 'FACTURA', from: 'De', to: 'Facturar A',
+    subtotal: 'Subtotal', tax: 'Impuesto', total: 'Total', terms: 'Términos de Pago',
+    notes: 'Notas', draft: 'Borrador', sent: 'Enviada', paid: 'Pagada', overdue: 'Vencida',
+    net15: 'Neto 15', net30: 'Neto 30', net60: 'Neto 60', receipt: 'Pago al Recibir',
+    dateLabel: 'Fecha', dueDateLabel: 'Vencimiento', invoiceNo: 'Factura #'
+  },
+  fr: {
+    print: 'Imprimer', downloadPdf: 'Télécharger PDF', fromTitle: 'De (Votre Entreprise)',
+    toTitle: 'Facturer À (Client)', companyName: "Nom de l'Entreprise", address: 'Adresse',
+    email: 'Email', phone: 'Téléphone', clientName: 'Nom du Client',
+    invoiceDetails: 'Détails de la Facture', invoiceNumber: 'Numéro de Facture', status: 'Statut',
+    invoiceDate: 'Date de Facture', dueDate: "Date d'Échéance", paymentTerms: 'Conditions de Paiement',
+    taxRate: "Taux d'Imposition (%)", lineItems: 'Lignes de Détail', description: 'Description',
+    qty: 'Qté', unitPrice: 'Prix Unit.', amount: 'Montant', addItem: 'Ajouter un Élément',
+    notesTitle: 'Notes et Conditions', invoice: 'FACTURE', from: 'De', to: 'Facturer À',
+    subtotal: 'Sous-total', tax: 'Taxe', total: 'Total', terms: 'Conditions de Paiement',
+    notes: 'Notes', draft: 'Brouillon', sent: 'Envoyée', paid: 'Payée', overdue: 'En Retard',
+    net15: 'Net 15', net30: 'Net 30', net60: 'Net 60', receipt: 'Paiement à Réception',
+    dateLabel: 'Date', dueDateLabel: 'Échéance', invoiceNo: 'Facture #'
+  },
+  ja: {
+    print: '印刷', downloadPdf: 'PDF ダウンロード', fromTitle: '差出人（会社）',
+    toTitle: '請求先（クライアント）', companyName: '会社名', address: '住所',
+    email: 'メール', phone: '電話', clientName: 'クライアント名',
+    invoiceDetails: '請求書詳細', invoiceNumber: '請求書番号', status: 'ステータス',
+    invoiceDate: '発行日', dueDate: '支払期限', paymentTerms: '支払条件',
+    taxRate: '税率 (%)', lineItems: '明細項目', description: '説明',
+    qty: '数量', unitPrice: '単価', amount: '金額', addItem: '項目を追加',
+    notesTitle: '備考・条件', invoice: '請求書', from: '差出人', to: '請求先',
+    subtotal: '小計', tax: '税額', total: '合計', terms: '支払条件',
+    notes: '備考', draft: '下書き', sent: '送信済', paid: '支払済', overdue: '期限超過',
+    net15: '15日以内', net30: '30日以内', net60: '60日以内', receipt: '受領時支払',
+    dateLabel: '日付', dueDateLabel: '期限', invoiceNo: '請求書番号'
+  },
+  de: {
+    print: 'Drucken', downloadPdf: 'PDF Herunterladen', fromTitle: 'Von (Ihr Unternehmen)',
+    toTitle: 'Rechnung An (Kunde)', companyName: 'Firmenname', address: 'Adresse',
+    email: 'E-Mail', phone: 'Telefon', clientName: 'Kundenname',
+    invoiceDetails: 'Rechnungsdetails', invoiceNumber: 'Rechnungsnummer', status: 'Status',
+    invoiceDate: 'Rechnungsdatum', dueDate: 'Fälligkeitsdatum', paymentTerms: 'Zahlungsbedingungen',
+    taxRate: 'Steuersatz (%)', lineItems: 'Positionen', description: 'Beschreibung',
+    qty: 'Menge', unitPrice: 'Einzelpreis', amount: 'Betrag', addItem: 'Position Hinzufügen',
+    notesTitle: 'Notizen & Bedingungen', invoice: 'RECHNUNG', from: 'Von', to: 'Rechnung An',
+    subtotal: 'Zwischensumme', tax: 'Steuer', total: 'Gesamt', terms: 'Zahlungsbedingungen',
+    notes: 'Notizen', draft: 'Entwurf', sent: 'Gesendet', paid: 'Bezahlt', overdue: 'Überfällig',
+    net15: 'Netto 15', net30: 'Netto 30', net60: 'Netto 60', receipt: 'Zahlung bei Erhalt',
+    dateLabel: 'Datum', dueDateLabel: 'Fällig', invoiceNo: 'Rechnung Nr.'
+  }
+};
+
+function t(key) {
+  return (i18n[currentLang] && i18n[currentLang][key]) || i18n.en[key] || key;
+}
+
+function switchLanguage(lang) {
+  currentLang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  // Update status buttons
+  document.querySelectorAll('.status-btn').forEach(btn => {
+    btn.textContent = t(btn.dataset.status);
+  });
+  updatePreview();
+}
+
+function generateInvoiceNumber() {
+  const now = new Date();
+  const y = now.getFullYear().toString().slice(-2);
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const r = String(Math.floor(Math.random() * 9000) + 1000);
+  return `INV-${y}${m}-${r}`;
+}
+
+function setStatus(status) {
+  currentStatus = status;
+  document.querySelectorAll('.status-btn').forEach(btn => {
+    btn.className = 'status-btn';
+    if (btn.dataset.status === status) {
+      btn.classList.add(`active-${status}`);
+    }
+  });
+  updatePreview();
+}
+
+function addLineItem(desc = '', qty = 1, price = 0) {
+  lineItems.push({ desc, qty, price });
+  renderLineItems();
+  updatePreview();
+}
+
+function removeLineItem(index) {
+  lineItems.splice(index, 1);
+  renderLineItems();
+  updatePreview();
+}
+
+function renderLineItems() {
+  const tbody = document.getElementById('lineItemsBody');
+  tbody.innerHTML = lineItems.map((item, i) => `
+    <tr>
+      <td class="col-desc"><input type="text" value="${item.desc}" onchange="lineItems[${i}].desc=this.value;updatePreview()"></td>
+      <td class="col-qty"><input type="number" value="${item.qty}" min="0" step="1" onchange="lineItems[${i}].qty=parseFloat(this.value)||0;updatePreview()"></td>
+      <td class="col-price"><input type="number" value="${item.price}" min="0" step="0.01" onchange="lineItems[${i}].price=parseFloat(this.value)||0;updatePreview()"></td>
+      <td class="col-amount amount-cell">$${(item.qty * item.price).toFixed(2)}</td>
+      <td class="col-action"><button class="remove-row-btn" onclick="removeLineItem(${i})">&times;</button></td>
+    </tr>
+  `).join('');
+}
+
+function formatCurrency(amount) {
+  return '$' + amount.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function updatePreview() {
+  const senderName = document.getElementById('senderName').value;
+  const senderAddress = document.getElementById('senderAddress').value;
+  const senderEmail = document.getElementById('senderEmail').value;
+  const senderPhone = document.getElementById('senderPhone').value;
+  const clientName = document.getElementById('clientName').value;
+  const clientAddress = document.getElementById('clientAddress').value;
+  const clientEmail = document.getElementById('clientEmail').value;
+  const invoiceNumber = document.getElementById('invoiceNumber').value;
+  const invoiceDate = document.getElementById('invoiceDate').value;
+  const dueDate = document.getElementById('dueDate').value;
+  const paymentTerms = document.getElementById('paymentTerms').value;
+  const taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
+  const notes = document.getElementById('invoiceNotes').value;
+
+  const subtotal = lineItems.reduce((sum, item) => sum + (item.qty * item.price), 0);
+  const taxAmount = subtotal * (taxRate / 100);
+  const total = subtotal + taxAmount;
+
+  const badgeClass = `badge-${currentStatus}`;
+
+  const preview = document.getElementById('invoicePreview');
+  preview.innerHTML = `
+    <div class="inv-header">
+      <div class="inv-brand">
+        <h2>${senderName || 'Your Company'}</h2>
+        <p>${senderAddress || ''}<br>${senderEmail || ''} ${senderPhone ? '· ' + senderPhone : ''}</p>
+      </div>
+      <div class="inv-meta">
+        <div class="inv-title">${t('invoice')}</div>
+        <div class="inv-meta-detail">${t('invoiceNo')}: <span>${invoiceNumber}</span></div>
+        <div class="inv-meta-detail">${t('dateLabel')}: <span>${invoiceDate || '—'}</span></div>
+        <div class="inv-meta-detail">${t('dueDateLabel')}: <span>${dueDate || '—'}</span></div>
+        <div class="inv-status-badge ${badgeClass}">${t(currentStatus)}</div>
+      </div>
+    </div>
+    <div class="inv-parties">
+      <div>
+        <div class="inv-party-label">${t('from')}</div>
+        <div class="inv-party-name">${senderName || '—'}</div>
+        <div class="inv-party-detail">${senderAddress || ''}<br>${senderEmail || ''}</div>
+      </div>
+      <div>
+        <div class="inv-party-label">${t('to')}</div>
+        <div class="inv-party-name">${clientName || '—'}</div>
+        <div class="inv-party-detail">${clientAddress || ''}<br>${clientEmail || ''}</div>
+      </div>
+    </div>
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>${t('description')}</th>
+          <th>${t('qty')}</th>
+          <th>${t('unitPrice')}</th>
+          <th>${t('amount')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${lineItems.map(item => `
+          <tr>
+            <td>${item.desc || '—'}</td>
+            <td class="mono">${item.qty}</td>
+            <td class="mono">${formatCurrency(item.price)}</td>
+            <td class="mono">${formatCurrency(item.qty * item.price)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+    <div class="inv-totals">
+      <div class="inv-totals-table">
+        <div class="inv-totals-row">
+          <span>${t('subtotal')}</span>
+          <span class="value">${formatCurrency(subtotal)}</span>
+        </div>
+        <div class="inv-totals-row">
+          <span>${t('tax')} (${taxRate}%)</span>
+          <span class="value">${formatCurrency(taxAmount)}</span>
+        </div>
+        <div class="inv-totals-row total">
+          <span>${t('total')}</span>
+          <span class="value">${formatCurrency(total)}</span>
+        </div>
+      </div>
+    </div>
+    <div class="inv-footer">
+      <strong>${t('terms')}:</strong> ${t(paymentTerms)}<br>
+      ${notes ? `<strong>${t('notes')}:</strong> ${notes}` : ''}
+    </div>
+  `;
+}
+
+function downloadPDF() {
+  const element = document.getElementById('invoicePreview');
+  const invoiceNumber = document.getElementById('invoiceNumber').value || 'invoice';
+  const opt = {
+    margin: 0.4,
+    filename: `${invoiceNumber}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+  };
+  html2pdf().set(opt).from(element).save();
+}
+
+// Initialize
+document.getElementById('invoiceNumber').value = generateInvoiceNumber();
+const today = new Date();
+document.getElementById('invoiceDate').value = today.toISOString().split('T')[0];
+const due = new Date(today);
+due.setDate(due.getDate() + 30);
+document.getElementById('dueDate').value = due.toISOString().split('T')[0];
+
+renderLineItems();
+updatePreview();
+</script>
+</body>
+</html>
